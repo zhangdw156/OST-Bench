@@ -1,39 +1,63 @@
 import base64
-import requests
-import os
 import json
-import openai
-import random
 import logging
-from openai import OpenAI, AzureOpenAI
-import time
 import os
+import time
+from pathlib import Path
+
 import anthropic
 import httpx
+import openai
+import requests
+from openai import OpenAI, AzureOpenAI
 # prevent accidential activation of API key
 KEY_ACTIVATED = True
 global num_calls_api_key
 num_calls_api_key = 0
 
+def _load_dotenv():
+    env_path = Path(__file__).resolve().parents[2] / '.env'
+    if not env_path.exists():
+        return
+
+    for raw_line in env_path.read_text(encoding='utf-8').splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        os.environ.setdefault(key.strip(), value.strip())
+
+
+_load_dotenv()
+
 API_keys = {
-    'gpt': "",
-    'claude':"",
-    'gemini':""
+    'gpt': os.getenv('OPENAI_API_KEY', ''),
+    'claude': os.getenv('ANTHROPIC_API_KEY', ''),
+    'gemini': os.getenv('GEMINI_API_KEY', ''),
 }
 
 def get_client(model="gpt-4o"):
     if 'gemini' in model:
         return OpenAI(
-                base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+                base_url=os.getenv(
+                    'GEMINI_BASE_URL',
+                    "https://generativelanguage.googleapis.com/v1beta/openai/"),
                 api_key=API_keys['gemini']
             )
     elif 'claude' in model:
         return anthropic.Anthropic(http_client=anthropic.DefaultHttpxClient(
-                                        proxy='your_proxy',
-                                        transport=httpx.HTTPTransport(local_address="0.0.0.0.0")),
+                                        proxy=os.getenv('ANTHROPIC_PROXY'),
+                                        transport=httpx.HTTPTransport(
+                                            local_address=os.getenv(
+                                                'ANTHROPIC_LOCAL_ADDRESS',
+                                                "0.0.0.0.0"))),
                                        api_key=API_keys['claude'])
     else:
-        return OpenAI(api_key=API_keys['gpt'])
+        client_kwargs = {'api_key': API_keys['gpt']}
+        base_url = os.getenv('OPENAI_BASE_URL')
+        if base_url:
+            client_kwargs['base_url'] = base_url
+        return OpenAI(**client_kwargs)
 
 
 def get_full_response(messages, model="gpt-4o", max_tokens=1000, max_tries=3, report_token_usage=False,

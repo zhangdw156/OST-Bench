@@ -258,7 +258,12 @@ if __name__=='__main__':
     
     parser = argparse.ArgumentParser(description='Evaluator of OST-Bench')
     
-    parser.add_argument('--output_dir', type=str, default='../results')
+    parser.add_argument(
+        '--output_dir',
+        '--result_dir',
+        dest='output_dir',
+        type=str,
+        default='../results')
     
     args = parser.parse_args()
     

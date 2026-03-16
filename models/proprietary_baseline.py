@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 from functools import wraps
+from pathlib import Path
 
 import mmengine
 from tqdm import tqdm
@@ -19,8 +20,19 @@ def mmengine_track_func(func):
     return wrapped_func
 
 
-OST_small_version = json.load(open('../meta-data/OST_small_version.json'))
-OST_small_version = [scan.split('.')[0] for scan in OST_small_version]
+SCRIPT_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = SCRIPT_DIR.parent
+DEFAULT_SMALL_VERSION_PATH = PROJECT_ROOT / 'meta-data' / 'OST_small_version.json'
+DEFAULT_MODEL_NAME = os.getenv('OPENAI_MODEL', 'gpt-4o')
+
+if DEFAULT_SMALL_VERSION_PATH.exists():
+    OST_small_version = json.load(open(DEFAULT_SMALL_VERSION_PATH))
+    OST_small_version = [scan.split('.')[0] for scan in OST_small_version]
+else:
+    OST_small_version = None
+    print(
+        f'Warning: {DEFAULT_SMALL_VERSION_PATH} not found. '
+        'Inference will run on all scan ids in the annotation file.')
 
 
 def generate_multi_qa_gpt(input_dict):
@@ -171,7 +183,7 @@ def prepare_data(raw_data):
     all_scan_data = {}
     for anno_ in raw_data:
         scan_id = anno_['scan_id']
-        if scan_id not in OST_small_version:
+        if OST_small_version is not None and scan_id not in OST_small_version:
             continue
         if scan_id not in all_scan_data:
             all_scan_data[scan_id] = {
@@ -191,12 +203,16 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(
         description='proprietary baseline Inference')
 
-    parser.add_argument('--model_name', type=str, default='gpt-4o')
+    parser.add_argument('--model_name', type=str, default=DEFAULT_MODEL_NAME)
     parser.add_argument('--anno_json_path',
                         type=str,
-                        default='../data/OST_bench.json')
-    parser.add_argument('--image_root', type=str, default='../data/images')
-    parser.add_argument('--save_root', type=str, default='../outputs/gpt-4o')
+                        default=str(PROJECT_ROOT / 'data' / 'OST_bench.json'))
+    parser.add_argument('--image_root',
+                        type=str,
+                        default=str(PROJECT_ROOT / 'data' / 'img'))
+    parser.add_argument('--save_root',
+                        type=str,
+                        default=str(PROJECT_ROOT / 'outputs' / DEFAULT_MODEL_NAME))
     parser.add_argument('--rank_num', type=int, default=1)
     args = parser.parse_args()
 
